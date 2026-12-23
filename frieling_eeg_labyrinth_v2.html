@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Нейроакустичний Лабіринт Фрілінга v2 (Субтрактивна модель + ЕЕГ)</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #181b22;
+    --panel-alt: #1e222b;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #a855f7;
+    --accent-hover: #9333ea;
+    --veil1: #ef4444;
+    --veil2: #10b981;
+    --border: #2d3340;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .container { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 1fr 380px; gap: 20px; }
+  @media (max-width: 980px) { .container { grid-template-columns: 1fr; } }
+  header { grid-column: 1 / -1; background: var(--panel); padding: 18px 24px; border-radius: 12px; border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; }
+  h1 { font-size: 1.35rem; font-weight: 600; color: #f8fafc; }
+  .subtitle { font-size: 0.85rem; color: var(--muted); }
+  .badge { background: rgba(168, 85, 247, 0.15); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.4); padding: 4px 10px; border-radius: 20px; font-size: 0.78rem; font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .card-title { font-size: 1.05rem; font-weight: 600; margin-bottom: 14px; color: #f1f5f9; display: flex; justify-content: space-between; align-items: center; }
+  .controls-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
+  button { background: var(--panel-alt); color: var(--text); border: 1px solid var(--border); padding: 9px 15px; border-radius: 8px; cursor: pointer; font-size: 0.88rem; font-weight: 500; transition: all 0.15s; }
+  button:hover { border-color: var(--accent); background: #262b36; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { background: var(--accent-hover); }
+  button.active { background: rgba(168, 85, 247, 0.25); border-color: var(--accent); color: #fff; }
+  button.danger { border-color: #ef4444; color: #fca5a5; }
+  select, input[type="number"] { background: var(--panel-alt); color: var(--text); border: 1px solid var(--border); padding: 8px 10px; border-radius: 8px; font-size: 0.88rem; }
+  .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; background: var(--panel-alt); padding: 12px; border-radius: 8px; border: 1px solid var(--border); }
+  .setting-item { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); }
+  .nodes-list { display: flex; flex-direction: column; gap: 6px; max-height: 540px; overflow-y: auto; padding-right: 4px; }
+  .node-row { display: grid; grid-template-columns: 32px 26px 1fr 115px 125px 95px; align-items: center; gap: 10px; padding: 9px 12px; background: var(--panel-alt); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; transition: all 0.15s; font-size: 0.85rem; }
+  .node-row:hover { border-color: #64748b; }
+  .node-row.active { border-color: var(--accent); background: rgba(168, 85, 247, 0.18); box-shadow: 0 0 12px rgba(168, 85, 247, 0.2); }
+  .node-row.veil-1 { border-left: 4px solid var(--veil1); }
+  .node-row.veil-2 { border-left: 4px solid var(--veil2); }
+  .swatch { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); }
+  .tag { font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; font-weight: 600; display: inline-block; margin-left: 6px; }
+  .tag-v1 { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+  .tag-v2 { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+  .radar-box { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  canvas { background: #0b0d10; border-radius: 50%; border: 1px solid var(--border); }
+  .telemetry { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 0.82rem; }
+  .tel-box { background: var(--panel-alt); padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); }
+  .tel-label { color: var(--muted); font-size: 0.74rem; }
+  .tel-val { font-weight: 600; font-size: 0.92rem; color: #f8fafc; margin-top: 2px; }
+  .log-box { max-height: 220px; overflow-y: auto; font-family: monospace; font-size: 0.78rem; background: #0b0d10; padding: 10px; border-radius: 8px; border: 1px solid var(--border); color: #cbd5e1; }
+  .log-entry { padding: 3px 0; border-bottom: 1px solid #1e293b; }
+  .legend { display: flex; gap: 14px; font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 10px; height: 10px; border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div>
+      <h1>Нейроакустичний Лабіринт Фрілінга <span class="badge">v2.0 Субтрактивна модель</span></h1>
+      <div class="subtitle">Фізика пігменту: Білий = Тиша (0% шуму) • Чорний = Повний спектр барв (100% шум) • Кольори = Резонансні бінауральні струни</div>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <span id="audioStatus" style="font-size:0.82rem; color:#94a3b8;">Аудіо: очікування</span>
+      <button class="primary" id="btnPlayPause">▶ Запустити траєкторію</button>
+      <button class="danger" id="btnStop">■ Стоп</button>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Вибір Контуру та Параметри ЕЕГ-стимуляції</span>
+      <div>
+        <button class="active" id="btnContour1">Контур I: Логрус (10)</button>
+        <button id="btnContour2">Контур II: Лабіринт Амбера (14)</button>
+      </div>
+    </div>
+
+    <div class="settings-grid">
+      <div class="setting-item">
+        <label>Тембр резонатора</label>
+        <select id="timbreSelect">
+          <option value="bowed" selected>Струна: Смичок / Тампура</option>
+          <option value="plucked">Струна: Щипок (Карплус-Стронг)</option>
+          <option value="sine">Чиста синусоїда + Шум</option>
+        </select>
+      </div>
+      <div class="setting-item">
+        <label>Утримання вузла (сек)</label>
+        <input type="number" id="holdTime" value="15" min="3" max="120">
+      </div>
+      <div class="setting-item">
+        <label>Морфінг переходу (сек)</label>
+        <input type="number" id="morphTime" value="2.5" min="0.5" max="15" step="0.5">
+      </div>
+      <div class="setting-item">
+        <label>ЕЕГ Синхро-імпульс (ERP)</label>
+        <select id="erpSync">
+          <option value="on" selected>Увімкнено (мітка + клік)</option>
+          <option value="silent">Тільки лог (без аудіо-кліку)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="nodes-list" id="nodesContainer"></div>
+
+    <div class="legend">
+      <span><div class="dot" style="background:var(--veil1)"></div> Завіса I (Криза ідентичності та очікування)</span>
+      <span><div class="dot" style="background:var(--veil2)"></div> Завіса II (Криза втілення та прорив крізь матерію)</span>
+    </div>
+  </div>
+
+  <div style="display:flex; flex-direction:column; gap:20px;">
+    <div class="card radar-box">
+      <div class="card-title" style="width:100%; margin-bottom:4px;">
+        <span>3D-Радар простору та Щільність</span>
+        <span id="currentStepBadge" style="font-size:0.82rem; color:#d8b4fe;">Вузол —</span>
+      </div>
+      <canvas id="radarCanvas" width="260" height="260"></canvas>
+      <div class="telemetry">
+        <div class="tel-box">
+          <div class="tel-label">Ліве / Праве вухо</div>
+          <div class="tel-val" id="telFreq">— / — Гц</div>
+        </div>
+        <div class="tel-box">
+          <div class="tel-label">Бінауральне биття (ЕЕГ)</div>
+          <div class="tel-val" id="telBeat">— Гц</div>
+        </div>
+        <div class="tel-box">
+          <div class="tel-label">Щільність шуму (Пігмент)</div>
+          <div class="tel-val" id="telNoise">— %</div>
+        </div>
+        <div class="tel-box">
+          <div class="tel-label">Струна / Азимут</div>
+          <div class="tel-val" id="telString">— % / —°</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Журнал подій ЕЕГ (ERP Log)</span>
+        <button id="btnExportCsv" style="padding:4px 10px; font-size:0.78rem;">⬇ Експорт CSV</button>
+      </div>
+      <div class="log-box" id="erpLog"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const CONTOURS = {
+  1: {
+    name: "Контур I: Логрус (Чорний фон)",
+    bgNoiseBase: 0.15,
+    nodes: [
+      { id: 1, name: "Темно-фіолетовий", hex: "#381054", az: 275, r: 0.75, f0: 145.1, beat: 4.5, noise: 0.75, str: 0.45, eeg: "Тета (Інтуїція)", veil: 0 },
+      { id: 2, name: "Сірий", hex: "#808080", az: 0, r: 0.00, f0: 220.0, beat: 10.0, noise: 0.50, str: 0.25, eeg: "Альфа (Стабілізація)", veil: 0 },
+      { id: 3, name: "Білий", hex: "#FFFFFF", az: 0, r: 0.00, f0: 440.0, beat: 12.0, noise: 0.00, str: 0.04, eeg: "Висока Альфа (Тиша)", veil: 0 },
+      { id: 4, name: "Алий", hex: "#F21313", az: 0, r: 0.95, f0: 223.1, beat: 22.0, noise: 0.12, str: 0.95, eeg: "Бета (Афект, дія)", veil: 0 },
+      { id: 5, name: "Чорний", hex: "#080808", az: 0, r: 0.00, f0: 113.1, beat: 2.0, noise: 1.00, str: 0.10, eeg: "Дельта (Повний шум)", veil: 0 },
+      { id: 6, name: "Помаранчевий", hex: "#F58216", az: 29, r: 0.92, f0: 226.2, beat: 18.0, noise: 0.15, str: 0.90, eeg: "Бета (Імпульс)", veil: 0 },
+      { id: 7, name: "Аквамарин", hex: "#20DFCF", az: 175, r: 0.78, f0: 220.0, beat: 8.0, noise: 0.15, str: 0.80, eeg: "Альфа-Тета (Простір)", veil: 0 },
+      { id: 8, name: "Жовтий", hex: "#F2F236", az: 60, r: 0.88, f0: 245.8, beat: 36.0, noise: 0.05, str: 0.92, eeg: "Гамма (Легкість)", veil: 0 },
+      { id: 9, name: "Блакитний", hex: "#5EC2F2", az: 200, r: 0.85, f0: 274.6, beat: 9.5, noise: 0.08, str: 0.75, eeg: "Альфа (Спокій)", veil: 0 },
+      { id: 10, name: "Перловий", hex: "#EAE4D7", az: 41, r: 0.30, f0: 372.6, beat: 10.5, noise: 0.03, str: 0.30, eeg: "Альфа-синтез", veil: 0 }
+    ]
+  },
+  2: {
+    name: "Контур II: Лабіринт Амбера (Білий фон)",
+    bgNoiseBase: 0.0,
+    nodes: [
+      { id: 1, name: "Темно-фіолетовий", hex: "#381054", az: 275, r: 0.75, f0: 145.1, beat: 4.5, noise: 0.75, str: 0.45, eeg: "Тета (Передвістя)", veil: 0 },
+      { id: 2, name: "Рожевий", hex: "#F08FB8", az: 335, r: 0.75, f0: 311.1, beat: 9.0, noise: 0.12, str: 0.65, eeg: "Альфа (Прийняття)", veil: 0 },
+      { id: 3, name: "Помаранчевий", hex: "#F58216", az: 29, r: 0.92, f0: 226.2, beat: 18.0, noise: 0.18, str: 0.90, eeg: "Бета (Тривога)", veil: 1 },
+      { id: 4, name: "Чорний", hex: "#080808", az: 0, r: 0.00, f0: 113.1, beat: 2.0, noise: 1.00, str: 0.10, eeg: "Дельта (Шок, морок)", veil: 1 },
+      { id: 5, name: "Сірий", hex: "#808080", az: 0, r: 0.00, f0: 220.0, beat: 7.5, noise: 0.55, str: 0.25, eeg: "Низька Альфа (Втеча)", veil: 1 },
+      { id: 6, name: "Блідо-ліловий", hex: "#CFA4DC", az: 285, r: 0.45, f0: 311.1, beat: 5.0, noise: 0.22, str: 0.45, eeg: "Тета (Очікування)", veil: 1 },
+      { id: 7, name: "Ультрамарин", hex: "#0A24C2", az: 232, r: 0.90, f0: 191.5, beat: 11.0, noise: 0.20, str: 0.92, eeg: "Альфа (Імператив)", veil: 0 },
+      { id: 8, name: "Золото", hex: "#E6BC22", az: 47, r: 0.80, f0: 226.2, beat: 15.0, noise: 0.10, str: 0.88, eeg: "СМР (Зрілість)", veil: 0 },
+      { id: 9, name: "Колір хакі", hex: "#788F3D", az: 77, r: 0.40, f0: 191.5, beat: 16.0, noise: 0.45, str: 0.50, eeg: "Бета (Гетсиманія)", veil: 2 },
+      { id: 10, name: "Жовтий", hex: "#F2F236", az: 60, r: 0.88, f0: 245.8, beat: 40.0, noise: 0.05, str: 0.95, eeg: "Гамма (Інсайт)", veil: 2 },
+      { id: 11, name: "Темно-коричневий", hex: "#593316", az: 26, r: 0.60, f0: 149.2, beat: 3.0, noise: 0.88, str: 0.30, eeg: "Дельта-Тета (Страсті)", veil: 2 },
+      { id: 12, name: "Мейгрюн (Травнева зелень)", hex: "#64D936", az: 103, r: 0.68, f0: 229.3, beat: 38.0, noise: 0.10, str: 0.96, eeg: "Гамма (Прорив)", veil: 2 },
+      { id: 13, name: "Блакитний", hex: "#5EC2F2", az: 200, r: 0.85, f0: 274.6, beat: 10.0, noise: 0.08, str: 0.78, eeg: "Альфа (Свобода)", veil: 0 },
+      { id: 14, name: "Перловий", hex: "#EAE4D7", az: 41, r: 0.30, f0: 372.6, beat: 10.5, noise: 0.03, str: 0.30, eeg: "Альфа-синтез", veil: 0 }
+    ]
+  }
+};
+
+let currentContour = 2;
+let currentIndex = -1;
+let isPlaying = false;
+let stepTimer = null;
+let logs = [];
+
+// Web Audio Nodes
+let audioCtx = null;
+let masterGain = null;
+let oscL = null, oscR = null;
+let subOscL = null, subOscR = null;
+let panL = null, panR = null;
+let stringGain = null;
+let noiseGain = null;
+let noiseFilter = null;
+
+function initAudio() {
+  if (!audioCtx) {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioContext();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.65;
+    masterGain.connect(audioCtx.destination);
+
+    // Pink/Brown noise generator for pigment density (Black = 100%, White = 0%)
+    const bufferSize = 2 * audioCtx.sampleRate;
+    const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const output = noiseBuffer.getChannelData(0);
+    let b0=0, b1=0, b2=0, b3=0, b4=0, b5=0, b6=0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      output[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362;
+      output[i] *= 0.045;
+      b6 = white * 0.115926;
+    }
+
+    const whiteNoise = audioCtx.createBufferSource();
+    whiteNoise.buffer = noiseBuffer;
+    whiteNoise.loop = true;
+
+    noiseFilter = audioCtx.createBiquadFilter();
+    noiseFilter.type = 'lowpass';
+    noiseFilter.frequency.value = 450;
+
+    noiseGain = audioCtx.createGain();
+    noiseGain.gain.value = 0.0;
+
+    whiteNoise.connect(noiseFilter);
+    noiseFilter.connect(noiseGain);
+    noiseGain.connect(masterGain);
+    whiteNoise.start(0);
+
+    // String / Binaural Resonators
+    stringGain = audioCtx.createGain();
+    stringGain.gain.value = 0.0;
+    stringGain.connect(masterGain);
+
+    panL = audioCtx.createStereoPanner();
+    panR = audioCtx.createStereoPanner();
+    panL.pan.value = -0.75;
+    panR.pan.value = 0.75;
+    panL.connect(stringGain);
+    panR.connect(stringGain);
+
+    oscL = audioCtx.createOscillator();
+    oscR = audioCtx.createOscillator();
+    subOscL = audioCtx.createOscillator();
+    subOscR = audioCtx.createOscillator();
+
+    const subGain = audioCtx.createGain();
+    subGain.gain.value = 0.25;
+
+    oscL.type = 'triangle';
+    oscR.type = 'triangle';
+    subOscL.type = 'sine';
+    subOscR.type = 'sine';
+
+    oscL.connect(panL);
+    oscR.connect(panR);
+    subOscL.connect(subGain);
+    subOscR.connect(subGain);
+    subGain.connect(stringGain);
+
+    oscL.start();
+    oscR.start();
+    subOscL.start();
+    subOscR.start();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  document.getElementById('audioStatus').textContent = 'Аудіо: активне (48 кГц)';
+  document.getElementById('audioStatus').style.color = '#6ee7b7';
+}
+
+function triggerPluckBurst(fL, fR, panValL, panValR, strength) {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  [ [fL, panValL], [fR, panValR] ].forEach(([freq, pan]) => {
+    const osc = audioCtx.createOscillator();
+    const filt = audioCtx.createBiquadFilter();
+    const g = audioCtx.createGain();
+    const p = audioCtx.createStereoPanner();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, now);
+
+    filt.type = 'lowpass';
+    filt.frequency.setValueAtTime(freq * 6, now);
+    filt.frequency.exponentialRampToValueAtTime(freq * 1.2, now + 2.2);
+
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.28 * strength, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 2.8);
+
+    p.pan.setValueAtTime(pan, now);
+
+    osc.connect(filt);
+    filt.connect(g);
+    g.connect(p);
+    p.connect(masterGain);
+
+    osc.start(now);
+    osc.stop(now + 2.9);
+  });
+}
+
+function triggerErpClick() {
+  if (!audioCtx || document.getElementById('erpSync').value !== 'on') return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.frequency.setValueAtTime(1000, now);
+  g.gain.setValueAtTime(0.18, now);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.015);
+  osc.connect(g);
+  g.connect(masterGain);
+  osc.start(now);
+  osc.stop(now + 0.02);
+}
+
+function applyNodeAudio(node, morphSec) {
+  initAudio();
+  const now = audioCtx.currentTime;
+  const timbre = document.getElementById('timbreSelect').value;
+
+  const fL = node.f0 - node.beat / 2;
+  const fR = node.f0 + node.beat / 2;
+
+  // Azimuth to stereo pan calculation
+  const rad = (node.az * Math.PI) / 180;
+  const centerPan = Math.sin(rad) * node.r;
+  const spread = 0.35 + 0.65 * node.r;
+  const pL = Math.max(-1, Math.min(1, centerPan - spread));
+  const pR = Math.max(-1, Math.min(1, centerPan + spread));
+
+  // Timbre setup
+  if (timbre === 'sine') {
+    oscL.type = 'sine';
+    oscR.type = 'sine';
+  } else {
+    oscL.type = 'triangle';
+    oscR.type = 'triangle';
+  }
+
+  oscL.frequency.setTargetAtTime(fL, now, morphSec / 3);
+  oscR.frequency.setTargetAtTime(fR, now, morphSec / 3);
+  subOscL.frequency.setTargetAtTime(fL * 2, now, morphSec / 3);
+  subOscR.frequency.setTargetAtTime(fR * 2, now, morphSec / 3);
+
+  panL.pan.setTargetAtTime(pL, now, morphSec / 3);
+  panR.pan.setTargetAtTime(pR, now, morphSec / 3);
+
+  // Subtractive Pigment Model:
+  // White -> noise=0, str=0.04 (Silence)
+  // Black -> noise=1.0, str=0.10 (Full spectrum pigment noise)
+  // Colors -> resonant string carved out of noise
+  const targetNoiseGain = node.noise * 0.55;
+  const targetFilterFreq = 220 + node.noise * 950;
+  const baseStrGain = timbre === 'plucked' ? node.str * 0.14 : node.str * 0.36;
+
+  noiseGain.gain.setTargetAtTime(targetNoiseGain, now, morphSec / 3);
+  noiseFilter.frequency.setTargetAtTime(targetFilterFreq, now, morphSec / 3);
+  stringGain.gain.setTargetAtTime(baseStrGain, now, morphSec / 3);
+
+  if (timbre === 'plucked' && node.str > 0.1) {
+    triggerPluckBurst(fL, fR, pL, pR, node.str);
+  }
+
+  triggerErpClick();
+  updateTelemetry(node, fL, fR);
+  drawRadar(node);
+  logEvent(node);
+}
+
+function updateTelemetry(node, fL, fR) {
+  document.getElementById('currentStepBadge').textContent = `Вузол ${node.id}: ${node.name}`;
+  document.getElementById('telFreq').textContent = `${fL.toFixed(1)} / ${fR.toFixed(1)} Гц`;
+  document.getElementById('telBeat').textContent = `${node.beat.toFixed(1)} Гц (${node.eeg.split(' ')[0]})`;
+  document.getElementById('telNoise').textContent = `${Math.round(node.noise * 100)}% (Пігмент)`;
+  document.getElementById('telString').textContent = `${Math.round(node.str * 100)}% / ${node.az}°`;
+}
+
+function drawRadar(activeNode) {
+  const canvas = document.getElementById('radarCanvas');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  const cx = w / 2, cy = h / 2, maxR = 105;
+
+  ctx.clearRect(0, 0, w, h);
+
+  // Concentric rings
+  [0.33, 0.66, 1.0].forEach(scale => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, maxR * scale, 0, Math.PI * 2);
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  });
+
+  // Crosshairs
+  ctx.beginPath();
+  ctx.moveTo(cx - maxR, cy); ctx.lineTo(cx + maxR, cy);
+  ctx.moveTo(cx, cy - maxR); ctx.lineTo(cx, cy + maxR);
+  ctx.strokeStyle = '#1e293b';
+  ctx.stroke();
+
+  // Trajectory path
+  const nodes = CONTOURS[currentContour].nodes;
+  ctx.beginPath();
+  nodes.forEach((n, idx) => {
+    const rad = ((n.az - 90) * Math.PI) / 180;
+    const x = cx + Math.cos(rad) * (n.r * maxR);
+    const y = cy + Math.sin(rad) * (n.r * maxR);
+    if (idx === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = 'rgba(168, 85, 247, 0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Listener head icon
+  ctx.beginPath();
+  ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+  ctx.fillStyle = '#334155';
+  ctx.fill();
+
+  if (activeNode) {
+    const rad = ((activeNode.az - 90) * Math.PI) / 180;
+    const x = cx + Math.cos(rad) * (activeNode.r * maxR);
+    const y = cy + Math.sin(rad) * (activeNode.r * maxR);
+
+    // Pigment noise halo
+    if (activeNode.noise > 0.05) {
+      ctx.beginPath();
+      ctx.arc(x, y, 14 + activeNode.noise * 24, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(148, 163, 184, ${activeNode.noise * 0.25})`;
+      ctx.fill();
+    }
+
+    // Active node dot
+    ctx.beginPath();
+    ctx.arc(x, y, 9, 0, Math.PI * 2);
+    ctx.fillStyle = activeNode.hex;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+  }
+}
+
+function logEvent(node) {
+  const ts = new Date().toISOString();
+  const timeStr = ts.split('T')[1].replace('Z', '');
+  const code = `C${currentContour}_N${node.id}`;
+  logs.push({ timestamp: ts, contour: currentContour, step: node.id, name: node.name, code, f0: node.f0, beat: node.beat, noisePct: Math.round(node.noise*100), strPct: Math.round(node.str*100) });
+
+  const logEl = document.getElementById('erpLog');
+  const div = document.createElement('div');
+  div.className = 'log-entry';
+  div.textContent = `[${timeStr}] ${code} | ${node.name} | Шум:${Math.round(node.noise*100)}% Струна:${Math.round(node.str*100)}% (${node.beat}Гц)`;
+  logEl.prepend(div);
+}
+
+function renderNodes() {
+  const container = document.getElementById('nodesContainer');
+  container.innerHTML = '';
+  const nodes = CONTOURS[currentContour].nodes;
+
+  nodes.forEach((n, idx) => {
+    const row = document.createElement('div');
+    row.className = 'node-row' + (idx === currentIndex ? ' active' : '') + (n.veil === 1 ? ' veil-1' : n.veil === 2 ? ' veil-2' : '');
+    let veilTag = '';
+    if (n.veil === 1) veilTag = '<span class="tag tag-v1">Завіса I</span>';
+    if (n.veil === 2) veilTag = '<span class="tag tag-v2">Завіса II</span>';
+
+    row.innerHTML = `
+      <div style="color:var(--muted); font-weight:600;">#${n.id}</div>
+      <div class="swatch" style="background:${n.hex}"></div>
+      <div><strong>${n.name}</strong>${veilTag}<div style="font-size:0.74rem; color:var(--muted);">${n.eeg}</div></div>
+      <div style="font-size:0.78rem;">Шум: <b>${Math.round(n.noise*100)}%</b><br>Струна: <b>${Math.round(n.str*100)}%</b></div>
+      <div style="font-size:0.78rem;">f₀: ${n.f0} Гц<br>Δf: <b>${n.beat} Гц</b></div>
+      <div style="font-size:0.78rem; text-align:right;">Аз: ${n.az}°<br>R: ${n.r}</div>
+    `;
+    row.onclick = () => {
+      stopSequence(false);
+      selectNode(idx);
+    };
+    container.appendChild(row);
+  });
+}
+
+function selectNode(idx) {
+  const nodes = CONTOURS[currentContour].nodes;
+  if (idx < 0 || idx >= nodes.length) return;
+  currentIndex = idx;
+  renderNodes();
+  const morphSec = parseFloat(document.getElementById('morphTime').value) || 2.5;
+  applyNodeAudio(nodes[idx], morphSec);
+}
+
+function playSequence() {
+  initAudio();
+  if (isPlaying) return;
+  isPlaying = true;
+  document.getElementById('btnPlayPause').textContent = '⏸ Пауза / Продовжити';
+
+  const nodes = CONTOURS[currentContour].nodes;
+  if (currentIndex < 0 || currentIndex >= nodes.length - 1) {
+    currentIndex = 0;
+  } else {
+    currentIndex++;
+  }
+  selectNode(currentIndex);
+
+  const holdMs = (parseFloat(document.getElementById('holdTime').value) || 15) * 1000;
+  stepTimer = setInterval(() => {
+    if (currentIndex < nodes.length - 1) {
+      currentIndex++;
+      selectNode(currentIndex);
+    } else {
+      stopSequence(true);
+    }
+  }, holdMs);
+}
+
+function stopSequence(fadeOut = true) {
+  isPlaying = false;
+  clearInterval(stepTimer);
+  document.getElementById('btnPlayPause').textContent = '▶ Запустити траєкторію';
+  if (fadeOut && audioCtx) {
+    const now = audioCtx.currentTime;
+    noiseGain.gain.setTargetAtTime(0, now, 0.3);
+    stringGain.gain.setTargetAtTime(0, now, 0.3);
+  }
+}
+
+document.getElementById('btnPlayPause').onclick = () => {
+  if (isPlaying) stopSequence(true);
+  else playSequence();
+};
+
+document.getElementById('btnStop').onclick = () => {
+  stopSequence(true);
+  currentIndex = -1;
+  renderNodes();
+  drawRadar(null);
+  document.getElementById('currentStepBadge').textContent = 'Зупинено';
+};
+
+document.getElementById('btnContour1').onclick = () => {
+  stopSequence(true);
+  currentContour = 1;
+  currentIndex = -1;
+  document.getElementById('btnContour1').classList.add('active');
+  document.getElementById('btnContour2').classList.remove('active');
+  renderNodes();
+  drawRadar(null);
+};
+
+document.getElementById('btnContour2').onclick = () => {
+  stopSequence(true);
+  currentContour = 2;
+  currentIndex = -1;
+  document.getElementById('btnContour2').classList.add('active');
+  document.getElementById('btnContour1').classList.remove('active');
+  renderNodes();
+  drawRadar(null);
+};
+
+document.getElementById('btnExportCsv').onclick = () => {
+  if (logs.length === 0) return alert('Журнал порожній. Запустіть хоча б один вузол.');
+  const header = 'Timestamp_ISO,Contour,Step,Color_Name,Trigger_Code,Carrier_Hz,Binaural_Beat_Hz,Pigment_Noise_Pct,String_Resonance_Pct';
+  const rows = logs.map(l => `${l.timestamp},${l.contour},${l.step},"${l.name}",${l.code},${l.f0},${l.beat},${l.noisePct},${l.strPct}`).join('');
+  const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `frieling_eeg_subtractive_log_${new Date().toISOString().slice(0,19).replace(/:/g,'-')}.csv`;
+  a.click();
+};
+
+renderNodes();
+drawRadar(null);
+</script>
+</body>
+</html>
